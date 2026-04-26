@@ -1,0 +1,94 @@
+# ============================================
+# Spam Email Classification using Naïve Bayes
+# with Feature Optimization (Chi-Square)
+# ============================================
+
+import pandas as pd
+import numpy as np
+
+from sklearn.model_selection import train_test_split
+from sklearn.feature_extraction.text import TfidfVectorizer
+from sklearn.naive_bayes import MultinomialNB
+from sklearn.feature_selection import SelectKBest, chi2
+from sklearn.pipeline import Pipeline
+from sklearn.metrics import accuracy_score, classification_report, confusion_matrix
+
+# --------------------------------------------
+# 1. Load Dataset
+# --------------------------------------------
+# Download dataset (Kaggle: SMS Spam Collection)
+# File name example: spam.csv
+
+df = pd.read_csv("spam.csv", encoding='latin-1')
+
+# Keep only required columns
+df = df[['v1', 'v2']]
+df.columns = ['label', 'text']
+
+# Convert labels: ham=0, spam=1
+df['label'] = df['label'].map({'ham': 0, 'spam': 1})
+
+# --------------------------------------------
+# 2. Split Data
+# --------------------------------------------
+X = df['text']
+y = df['label']
+
+X_train, X_test, y_train, y_test = train_test_split(
+    X, y, test_size=0.2, random_state=42
+)
+
+# --------------------------------------------
+# 3. Create Pipeline
+# --------------------------------------------
+pipeline = Pipeline([
+    ('tfidf', TfidfVectorizer(stop_words='english')),
+    ('feature_selection', SelectKBest(chi2, k=3000)),  # Feature Optimization
+    ('classifier', MultinomialNB())
+])
+
+# --------------------------------------------
+# 4. Train Model
+# --------------------------------------------
+pipeline.fit(X_train, y_train)
+
+# --------------------------------------------
+# 5. Predict
+# --------------------------------------------
+y_pred = pipeline.predict(X_test)
+
+# --------------------------------------------
+# 6. Evaluation
+# --------------------------------------------
+print("========== MODEL PERFORMANCE ==========")
+print("Accuracy:", accuracy_score(y_test, y_pred))
+
+print("\nClassification Report:\n")
+print(classification_report(y_test, y_pred))
+
+print("\nConfusion Matrix:\n")
+print(confusion_matrix(y_test, y_pred))
+
+# --------------------------------------------
+# 7. Custom Prediction Function
+# --------------------------------------------
+def predict_spam(text):
+    prediction = pipeline.predict([text])[0]
+    if prediction == 1:
+        return "Spam"
+    else:
+        return "Ham (Not Spam)"
+
+# --------------------------------------------
+# 8. Test with User Input
+# --------------------------------------------
+print("\n========== TEST YOUR OWN EMAIL ==========")
+while True:
+    user_input = input("\nEnter email message (or type 'exit'): ")
+    
+    if user_input.lower() == 'exit':
+        print("Exiting...")
+        break
+    
+    result = predict_spam(user_input)
+    print("Prediction:", result)
